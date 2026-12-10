@@ -1,0 +1,64 @@
+name: Captura diaria
+
+on:
+  schedule:
+    # 06:17 UTC = 00:17 en Guatemala (UTC-6).
+    # Minuto 17 a proposito: a las :00 en punto las colas de Actions estan
+    # congestionadas y el cron se retrasa mas.
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: datos
+  cancel-in-progress: false
+
+jobs:
+  capturar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Capturar precios
+        run: python scripts/capturar.py
+
+      - name: Commitear los datos
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add datos productos.json muestras
+          if git diff --staged --quiet; then
+            echo "Sin cambios que commitear."
+          else
+            git commit -m "Captura $(TZ=America/Guatemala date +%Y-%m-%d)"
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+            git push
+          fi
+
+      - name: Abrir issue si un producto lleva dias fallando
+        if: hashFiles('salida/alertas.json') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "La captura automatica viene fallando en estos productos,"
+            echo "que antes si funcionaban. Suele significar que Intelaf cambio"
+            echo "el HTML del fragmento, o que el codigo dejo de existir."
+            echo
+            jq -r '.[] | "- `\(.id)` — \(.nombre)\n  - \(.racha) dias seguidos\n  - ultimo error: \(.error)"' salida/alertas.json
+          } > cuerpo-alerta.md
+          gh issue create \
+            --title "Captura fallando ($(TZ=America/Guatemala date +%Y-%m-%d))" \
+            --body-file cuerpo-alerta.md \
+            --label "scraper-roto"

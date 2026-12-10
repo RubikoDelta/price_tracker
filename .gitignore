@@ -1,0 +1,4 @@
+salida/
+.venv/
+__pycache__/
+*.pyc

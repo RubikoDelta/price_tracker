@@ -1,0 +1,28 @@
+name: Agregar producto
+description: Empezar a darle seguimiento al precio de un producto de Intelaf
+title: "Agregar producto"
+labels: ["producto", "alta"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Pega el enlace del producto. Se valida automaticamente: si el enlace
+        no devuelve precios, el producto **no** se agrega y te lo digo aqui
+        mismo.
+
+  - type: input
+    id: url
+    attributes:
+      label: URL del producto
+      description: El enlace de intelaf.com, o solo el codigo del producto.
+      placeholder: https://www.intelaf.com/producto/audif-arg-525a
+    validations:
+      required: true
+
+  - type: textarea
+    id: notas
+    attributes:
+      label: Notas
+      description: Opcional. Por que te interesa seguir este producto.
+    validations:
+      required: false

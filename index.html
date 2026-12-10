@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Precios Intelaf</title>
+<style>
+  :root{
+    color-scheme: light;
+    --surface-0:#f7f7f7; --surface-1:#ffffff; --borde:#e4e4e4;
+    --text-primary:#191919; --text-secondary:#666666; --text-faint:#8d8d8d;
+    --grid:#ededed;
+    --series-1:#257de0; --series-2:#f47230;
+    --series-3:#00b894; --series-4:#f2a600;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:where(:not([data-theme="light"])){
+      color-scheme: dark;
+      --surface-0:#111111; --surface-1:#191919; --borde:#333333;
+      --text-primary:#efefef; --text-secondary:#9c9c9c; --text-faint:#777777;
+      --grid:#2a2a2a;
+      --series-1:#338ced; --series-2:#e76624;
+      --series-3:#00a888; --series-4:#d28e05;
+    }
+  }
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --surface-0:#111111; --surface-1:#191919; --borde:#333333;
+    --text-primary:#efefef; --text-secondary:#9c9c9c; --text-faint:#777777;
+    --grid:#2a2a2a;
+    --series-1:#338ced; --series-2:#e76624;
+    --series-3:#00a888; --series-4:#d28e05;
+  }
+
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:24px 20px 56px;
+    background:var(--surface-0); color:var(--text-primary);
+    font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  .envoltura{max-width:1000px;margin:0 auto}
+  h1{font-size:21px;font-weight:650;margin:0 0 2px;letter-spacing:-.01em}
+  .sub{color:var(--text-secondary);font-size:13.5px;margin:0 0 22px}
+
+  /* una sola fila de filtros, arriba de todo lo que afecta */
+  .filtros{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;
+  }
+  .filtros label{font-size:12px;color:var(--text-secondary);margin-right:-4px}
+  select,button,input{
+    font:inherit;font-size:13.5px;color:var(--text-primary);
+    background:var(--surface-1);border:1px solid var(--borde);
+    border-radius:8px;padding:7px 10px;min-height:36px;
+  }
+  select{max-width:420px}
+  button{cursor:pointer}
+  button:hover{border-color:var(--text-faint)}
+  .crece{flex:1 1 180px;min-width:0}
+
+  .tarjeta{
+    background:var(--surface-1);border:1px solid var(--borde);
+    border-radius:12px;padding:16px 16px 10px;margin-bottom:16px;
+  }
+  .titulo-tarjeta{font-size:14px;font-weight:600;margin:0 0 2px}
+  .nota{color:var(--text-secondary);font-size:12.5px;margin:0 0 14px}
+
+  .leyenda{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 6px;padding:0 4px}
+  .leyenda span{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-secondary)}
+  .pastilla{width:11px;height:11px;border-radius:3px;flex:none}
+
+  svg{display:block;width:100%;height:auto;touch-action:pan-y}
+  .cuadricula{stroke:var(--grid);stroke-width:1}
+  .eje-txt{fill:var(--text-faint);font-size:11px}
+  .fin-txt{font-size:11.5px;font-weight:600;fill:var(--text-primary)}
+  .hairline{stroke:var(--text-faint);stroke-width:1;stroke-dasharray:3 3}
+
+  .globo{
+    position:fixed;z-index:9;pointer-events:none;opacity:0;transition:opacity .08s;
+    background:var(--surface-1);border:1px solid var(--borde);border-radius:10px;
+    padding:9px 11px;font-size:12.5px;box-shadow:0 6px 20px rgba(0,0,0,.14);
+    min-width:150px;
+  }
+  .globo b{display:block;font-size:11px;color:var(--text-secondary);font-weight:500;margin-bottom:5px}
+  .globo .ren{display:flex;align-items:center;gap:7px;margin-top:3px;white-space:nowrap}
+  .globo .ren i{margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums;font-weight:600}
+
+  table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--borde)}
+  th{color:var(--text-secondary);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+  td.num{text-align:right}
+  .oculto{display:none}
+  .vacio{color:var(--text-secondary);font-size:13.5px;padding:26px 4px}
+  code{background:var(--surface-0);border:1px solid var(--borde);border-radius:5px;padding:1px 5px;font-size:12.5px}
+  .pie{color:var(--text-faint);font-size:12px;margin-top:22px;text-align:center}
+  .pie a{color:var(--text-secondary)}
+</style>
+</head>
+<body>
+<div class="envoltura">
+
+  <h1>Precios Intelaf</h1>
+  <p class="sub">Captura diaria automática. Un precio no cambia poco a poco: se mantiene y salta, por eso la línea es escalonada.</p>
+
+  <div class="filtros">
+    <label for="sel-prod">Producto</label>
+    <select id="sel-prod" class="crece"><option>Cargando…</option></select>
+    <label for="sel-rango">Rango</label>
+    <select id="sel-rango">
+      <option value="30">30 días</option>
+      <option value="90" selected>90 días</option>
+      <option value="365">1 año</option>
+      <option value="0">Todo</option>
+    </select>
+    <button id="btn-tabla" aria-pressed="false">Ver tabla</button>
+    <button id="btn-tema" title="Alternar claro / oscuro">Tema</button>
+  </div>
+
+  <div class="tarjeta">
+    <div id="leyenda" class="leyenda"></div>
+    <div id="lienzo"></div>
+    <div id="sin-datos" class="vacio oculto"></div>
+  </div>
+
+  <div class="tarjeta oculto" id="caja-tabla">
+    <p class="titulo-tarjeta">Datos</p>
+    <p class="nota">Misma información de la gráfica, en texto.</p>
+    <div style="max-height:380px;overflow:auto"><table id="tabla"></table></div>
+  </div>
+
+  <div class="tarjeta">
+    <p class="titulo-tarjeta">Agregar un producto</p>
+    <p class="nota">Pega el enlace de Intelaf. Se abre un issue en el repo; un workflow valida que el enlace devuelva precios y solo entonces lo agrega a la lista.</p>
+    <div class="filtros" style="margin:0">
+      <input id="url-nueva" class="crece" type="url" placeholder="https://www.intelaf.com/producto/audif-arg-525a" style="flex:1 1 320px">
+      <button id="btn-agregar">Agregar</button>
+    </div>
+    <p class="nota" id="aviso-url" style="margin:10px 0 4px;min-height:1em"></p>
+  </div>
+
+  <p class="pie" id="pie"></p>
+</div>
+
+<div class="globo" id="globo" role="status"></div>
+
+<script>
+"use strict";
+
+const COLORES = ["--series-1","--series-2","--series-3","--series-4"];
+const MARGEN  = {arriba:16, derecha:124, abajo:30, izquierda:54};
+const ALTO    = 320;
+const DIA_MS  = 86400000;
+const TOLERANCIA_HUECO = 2.5;   // días sin captura antes de romper la línea
+
+const $ = (s) => document.querySelector(s);
+const fmtQ = (n) => "Q" + n.toLocaleString("es-GT", {minimumFractionDigits:0, maximumFractionDigits:2});
+const fmtFecha = (iso) => {
+  const [a,m,d] = iso.split("-");
+  return `${d}/${m}/${a.slice(2)}`;
+};
+
+let FILAS = [], PRODUCTOS = new Map(), estado = {prod:null, rango:90};
+
+/* ---------- CSV mínimo pero correcto (respeta comillas) ---------- */
+function parseCSV(texto){
+  const filas = [];
+  let campo = "", fila = [], enComillas = false;
+  for (let i = 0; i < texto.length; i++){
+    const c = texto[i];
+    if (enComillas){
+      if (c === '"'){
+        if (texto[i+1] === '"'){ campo += '"'; i++; } else enComillas = false;
+      } else campo += c;
+    } else if (c === '"'){ enComillas = true; }
+    else if (c === ","){ fila.push(campo); campo = ""; }
+    else if (c === "\n"){ fila.push(campo); filas.push(fila); fila = []; campo = ""; }
+    else if (c !== "\r"){ campo += c; }
+  }
+  if (campo !== "" || fila.length){ fila.push(campo); filas.push(fila); }
+  if (!filas.length) return [];
+  const cab = filas.shift().map(s => s.trim());
+  return filas.filter(f => f.length === cab.length)
+              .map(f => Object.fromEntries(cab.map((c,i) => [c, f[i]])));
+}
+
+/* ---------- carga ---------- */
+async function cargar(){
+  let cat = null;
+  try { cat = await (await fetch("productos.json", {cache:"no-store"})).json(); } catch(e){}
+  if (cat) for (const p of (cat.productos || [])) PRODUCTOS.set(p.id, p);
+
+  let texto = "";
+  try { texto = await (await fetch("datos/precios.csv", {cache:"no-store"})).text(); } catch(e){}
+  FILAS = parseCSV(texto)
+    .map(f => ({...f, precio: parseFloat(f.precio)}))
+    .filter(f => f.id_producto && f.fecha && Number.isFinite(f.precio));
+
+  const ids = [...new Set(FILAS.map(f => f.id_producto))].sort((a,b) => {
+    const na = (PRODUCTOS.get(a)?.nombre || a), nb = (PRODUCTOS.get(b)?.nombre || b);
+    return na.localeCompare(nb, "es");
+  });
+
+  const sel = $("#sel-prod");
+  sel.innerHTML = "";
+  if (!ids.length){
+    sel.innerHTML = '<option>— sin datos todavía —</option>';
+    sel.disabled = true;
+  } else {
+    for (const id of ids){
+      const p = PRODUCTOS.get(id);
+      const o = document.createElement("option");
+      o.value = id;
+      let etq = p?.nombre ? p.nombre : id;
+      if (etq.length > 78) etq = etq.slice(0,78) + "…";
+      o.textContent = etq + (p && p.activo === false ? "  (inactivo)" : "");
+      sel.appendChild(o);
+    }
+    estado.prod = ids[0];
+  }
+
+  const dias = new Set(FILAS.map(f => f.fecha));
+  $("#pie").innerHTML = FILAS.length
+    ? `${FILAS.length.toLocaleString("es-GT")} registros · ${ids.length} producto(s) · ${dias.size} día(s) de historia`
+    : "";
+  dibujar();
+}
+
+/* ---------- series del producto seleccionado ---------- */
+function seriesActuales(){
+  if (!estado.prod) return [];
+  let filas = FILAS.filter(f => f.id_producto === estado.prod);
+  if (estado.rango > 0){
+    const corte = new Date(Date.now() - estado.rango * DIA_MS).toISOString().slice(0,10);
+    filas = filas.filter(f => f.fecha >= corte);
+  }
+  const porTipo = new Map();
+  for (const f of filas){
+    if (!porTipo.has(f.tipo_precio)) porTipo.set(f.tipo_precio, {nombre: f.etiqueta || f.tipo_precio, puntos: []});
+    porTipo.get(f.tipo_precio).puntos.push({fecha: f.fecha, t: Date.parse(f.fecha + "T00:00:00"), v: f.precio});
+  }
+  const series = [...porTipo.entries()].map(([tipo, s], i) => {
+    s.puntos.sort((a,b) => a.t - b.t);
+    return {tipo, nombre: s.nombre, puntos: s.puntos, color: `var(${COLORES[i % COLORES.length]})`};
+  });
+  // orden estable por precio actual descendente -> el color sigue a la entidad,
+  // no al orden de aparición en el CSV
+  series.sort((a,b) => a.tipo.localeCompare(b.tipo));
+  series.forEach((s,i) => s.color = `var(${COLORES[i % COLORES.length]})`);
+  return series;
+}
+
+/* ---------- escala y "ticks" legibles ---------- */
+function ticksLindos(min, max, cuantos){
+  const bruto = (max - min) / cuantos || 1;
+  const mag = Math.pow(10, Math.floor(Math.log10(bruto)));
+  const paso = [1,2,2.5,5,10].map(m => m*mag).find(p => p >= bruto) || 10*mag;
+  const ini = Math.floor(min/paso)*paso, fin = Math.ceil(max/paso)*paso;
+  const out = [];
+  for (let v = ini; v <= fin + paso*0.001; v += paso) out.push(+v.toFixed(6));
+  return out;
+}
+
+/* ---------- dibujo ---------- */
+let ESCALA = null;
+
+function dibujar(){
+  const series = seriesActuales();
+  const lienzo = $("#lienzo"), vacio = $("#sin-datos"), leyenda = $("#leyenda");
+  const total = series.reduce((n,s) => n + s.puntos.length, 0);
+
+  if (!total){
+    lienzo.innerHTML = ""; leyenda.innerHTML = ""; ESCALA = null;
+    vacio.classList.remove("oculto");
+    vacio.textContent = FILAS.length
+      ? "No hay capturas de este producto en el rango elegido. Prueba con «Todo»."
+      : "Todavía no hay datos. La primera captura corre a las 00:17 (hora de Guatemala), o puedes lanzarla a mano desde la pestaña Actions del repo.";
+    pintarTabla(series);
+    return;
+  }
+  vacio.classList.add("oculto");
+
+  leyenda.innerHTML = series.map(s =>
+    `<span><i class="pastilla" style="background:${s.color}"></i>${s.nombre}</span>`).join("");
+
+  const ts = series.flatMap(s => s.puntos.map(p => p.t));
+  const vs = series.flatMap(s => s.puntos.map(p => p.v));
+  let t0 = Math.min(...ts), t1 = Math.max(...ts);
+  if (t0 === t1){ t0 -= DIA_MS; t1 += DIA_MS; }
+
+  // El eje Y NO se fuerza a cero: con precios en un rango estrecho, el cero
+  // vuelve invisible todo el movimiento.
+  const vmin = Math.min(...vs), vmax = Math.max(...vs);
+  const colchon = (vmax - vmin) * 0.18 || Math.max(vmax * 0.04, 1);
+  const marcas = ticksLindos(Math.max(0, vmin - colchon), vmax + colchon, 4);
+  const y0 = marcas[0], y1 = marcas[marcas.length - 1];
+
+  const ancho = Math.max(lienzo.clientWidth || 680, 320);
+  const px = (t) => MARGEN.izquierda + (t - t0) / (t1 - t0) * (ancho - MARGEN.izquierda - MARGEN.derecha);
+  const py = (v) => MARGEN.arriba + (1 - (v - y0) / (y1 - y0)) * (ALTO - MARGEN.arriba - MARGEN.abajo);
+  ESCALA = {px, py, t0, t1, ancho, series};
+
+  const partes = [];
+  partes.push(`<svg viewBox="0 0 ${ancho} ${ALTO}" role="img" aria-label="Precio contra tiempo">`);
+
+  // cuadrícula + eje Y (recesivos)
+  for (const v of marcas){
+    const y = py(v);
+    partes.push(`<line class="cuadricula" x1="${MARGEN.izquierda}" y1="${y.toFixed(1)}" x2="${(ancho-MARGEN.derecha).toFixed(1)}" y2="${y.toFixed(1)}"/>`);
+    partes.push(`<text class="eje-txt" x="${MARGEN.izquierda-9}" y="${(y+3.5).toFixed(1)}" text-anchor="end">${fmtQ(v)}</text>`);
+  }
+
+  // eje X: pocas fechas, legibles
+  const cuantas = ancho < 520 ? 3 : 5;
+  for (let i = 0; i < cuantas; i++){
+    const t = t0 + (t1 - t0) * i / (cuantas - 1);
+    const iso = new Date(t).toISOString().slice(0,10);
+    partes.push(`<text class="eje-txt" x="${px(t).toFixed(1)}" y="${ALTO-10}" text-anchor="${i===0?"start":i===cuantas-1?"end":"middle"}">${fmtFecha(iso)}</text>`);
+  }
+
+  // una línea escalonada por serie: el precio se mantiene hasta la captura
+  // siguiente, así que el escalón va DESPUÉS del punto.
+  for (const s of series){
+    const tramos = [];
+    let actual = [];
+    for (let i = 0; i < s.puntos.length; i++){
+      const p = s.puntos[i], ant = s.puntos[i-1];
+      if (ant && (p.t - ant.t) / DIA_MS > TOLERANCIA_HUECO){
+        tramos.push(actual); actual = [];     // hueco real: no se puentea
+      }
+      actual.push(p);
+    }
+    tramos.push(actual);
+
+    for (const tramo of tramos){
+      if (!tramo.length) continue;
+      let d = `M ${px(tramo[0].t).toFixed(1)} ${py(tramo[0].v).toFixed(1)}`;
+      for (let i = 1; i < tramo.length; i++){
+        d += ` H ${px(tramo[i].t).toFixed(1)} V ${py(tramo[i].v).toFixed(1)}`;
+      }
+      // tramo de un solo punto: una marca corta para que se vea
+      if (tramo.length === 1){
+        d += ` H ${(px(tramo[0].t)+6).toFixed(1)}`;
+      }
+      partes.push(`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`);
+    }
+
+    // marcadores selectivos: donde el precio cambia, más el primero y el último
+    const hitos = s.puntos.filter((p,i) => i === 0 || i === s.puntos.length-1 || p.v !== s.puntos[i-1].v);
+    for (const p of hitos){
+      partes.push(
+        `<circle cx="${px(p.t).toFixed(1)}" cy="${py(p.v).toFixed(1)}" r="4.5" fill="${s.color}" stroke="var(--surface-1)" stroke-width="2"/>`);
+    }
+
+    // etiqueta directa al final de la línea (identidad sin depender del color,
+    // y compensación obligada por el contraste del naranja en modo claro)
+    const ult = s.puntos[s.puntos.length-1];
+    partes.push(
+      `<text class="fin-txt" x="${(px(ult.t)+10).toFixed(1)}" y="${(py(ult.v)+4).toFixed(1)}">${fmtQ(ult.v)}</text>` +
+      `<text class="eje-txt" x="${(px(ult.t)+10).toFixed(1)}" y="${(py(ult.v)+18).toFixed(1)}" style="fill:var(--text-secondary)">${s.nombre}</text>`);
+  }
+
+  partes.push(`<line class="hairline oculto" id="hairline" y1="${MARGEN.arriba}" y2="${ALTO-MARGEN.abajo}"/>`);
+  partes.push(`<rect id="zona" x="${MARGEN.izquierda}" y="0" width="${Math.max(1,ancho-MARGEN.izquierda-MARGEN.derecha)}" height="${ALTO}" fill="transparent" style="cursor:crosshair"/>`);
+  partes.push(`</svg>`);
+  lienzo.innerHTML = partes.join("");
+
+  const zona = $("#zona");
+  zona.addEventListener("pointermove", mover);
+  zona.addEventListener("pointerleave", salir);
+  zona.addEventListener("pointerdown", mover);
+
+  pintarTabla(series);
+}
+
+/* ---------- crosshair: el lector apunta a una fecha, no a una línea de 2px ---------- */
+function mover(ev){
+  if (!ESCALA) return;
+  const svg = $("#lienzo svg"), caja = svg.getBoundingClientRect();
+  const escalaX = ESCALA.ancho / caja.width;
+  const xSvg = (ev.clientX - caja.left) * escalaX;
+
+  // fecha más cercana entre TODAS las capturas visibles
+  const fechas = [...new Set(ESCALA.series.flatMap(s => s.puntos.map(p => p.t)))].sort((a,b)=>a-b);
+  if (!fechas.length) return;
+  let mejor = fechas[0];
+  for (const t of fechas) if (Math.abs(ESCALA.px(t) - xSvg) < Math.abs(ESCALA.px(mejor) - xSvg)) mejor = t;
+
+  const hl = $("#hairline");
+  hl.classList.remove("oculto");
+  hl.setAttribute("x1", ESCALA.px(mejor).toFixed(1));
+  hl.setAttribute("x2", ESCALA.px(mejor).toFixed(1));
+
+  // un solo globo con TODAS las series en esa fecha
+  const iso = new Date(mejor).toISOString().slice(0,10);
+  let html = `<b>${fmtFecha(iso)}</b>`;
+  for (const s of ESCALA.series){
+    const p = s.puntos.find(q => q.t === mejor);
+    html += `<div class="ren"><i class="pastilla" style="background:${s.color}"></i>${s.nombre}<i>${p ? fmtQ(p.v) : "—"}</i></div>`;
+  }
+  const g = $("#globo");
+  g.innerHTML = html;
+  g.style.opacity = "1";
+  const an = g.offsetWidth, al = g.offsetHeight;
+  let x = ev.clientX + 16, y = ev.clientY - al/2;
+  if (x + an > innerWidth - 8)  x = ev.clientX - an - 16;
+  if (y < 8) y = 8;
+  if (y + al > innerHeight - 8) y = innerHeight - al - 8;
+  g.style.left = x + "px";
+  g.style.top  = y + "px";
+}
+function salir(){
+  $("#globo").style.opacity = "0";
+  const hl = $("#hairline"); if (hl) hl.classList.add("oculto");
+}
+
+/* ---------- vista de tabla ---------- */
+function pintarTabla(series){
+  const fechas = [...new Set(series.flatMap(s => s.puntos.map(p => p.fecha)))].sort().reverse();
+  const t = $("#tabla");
+  if (!fechas.length){ t.innerHTML = ""; return; }
+  let html = "<thead><tr><th>Fecha</th>" + series.map(s => `<th class="num">${s.nombre}</th>`).join("") + "</tr></thead><tbody>";
+  for (const f of fechas){
+    html += `<tr><td>${fmtFecha(f)}</td>` + series.map(s => {
+      const p = s.puntos.find(q => q.fecha === f);
+      return `<td class="num">${p ? fmtQ(p.v) : "—"}</td>`;
+    }).join("") + "</tr>";
+  }
+  t.innerHTML = html + "</tbody>";
+}
+
+/* ---------- agregar producto: la página abre un issue pre-llenado ---------- */
+function urlIssue(valor){
+  const h = location.hostname, seg = location.pathname.split("/").filter(Boolean);
+  let owner = "", repo = "";
+  if (h.endsWith("github.io")){
+    owner = h.split(".")[0];
+    repo = seg[0] || `${owner}.github.io`;
+  }
+  if (!owner || !repo) return null;
+  const q = new URLSearchParams({template:"agregar-producto.yml", url: valor});
+  return `https://github.com/${owner}/${repo}/issues/new?${q}`;
+}
+
+$("#btn-agregar").addEventListener("click", () => {
+  const campo = $("#url-nueva"), aviso = $("#aviso-url");
+  const valor = campo.value.trim();
+  if (!valor){ aviso.textContent = "Pega primero un enlace."; return; }
+  // Validación de FORMA nada más. La de verdad (que el enlace devuelva
+  // precios) corre en el workflow: desde el navegador, CORS bloquea la
+  // consulta a intelaf.com.
+  if (!/^(https?:\/\/)?(www\.)?intelaf\.com\/.+/i.test(valor) && !/^[a-z0-9][a-z0-9._-]{2,}$/i.test(valor)){
+    aviso.textContent = "Eso no parece un enlace de intelaf.com ni un código de producto.";
+    return;
+  }
+  const destino = urlIssue(valor);
+  if (!destino){
+    aviso.innerHTML = 'Abriendo issues solo funciona desde GitHub Pages. En local, crea el issue a mano o corre <code>python scripts/gestionar_producto.py --accion agregar --cuerpo "' + valor.replace(/"/g,"") + '"</code>.';
+    return;
+  }
+  aviso.textContent = "Abriendo el issue… el workflow valida el enlace y responde ahí mismo.";
+  window.open(destino, "_blank", "noopener");
+});
+$("#url-nueva").addEventListener("keydown", e => { if (e.key === "Enter") $("#btn-agregar").click(); });
+
+/* ---------- controles ---------- */
+$("#sel-prod").addEventListener("change", e => { estado.prod = e.target.value; dibujar(); });
+$("#sel-rango").addEventListener("change", e => { estado.rango = +e.target.value; dibujar(); });
+$("#btn-tabla").addEventListener("click", e => {
+  const caja = $("#caja-tabla"), abierta = caja.classList.toggle("oculto") === false;
+  e.target.textContent = abierta ? "Ocultar tabla" : "Ver tabla";
+  e.target.setAttribute("aria-pressed", String(abierta));
+});
+$("#btn-tema").addEventListener("click", () => {
+  const oscuroAhora = document.documentElement.dataset.theme === "dark"
+    || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = oscuroAhora ? "light" : "dark";
+  dibujar();
+});
+let temporizador;
+addEventListener("resize", () => { clearTimeout(temporizador); temporizador = setTimeout(dibujar, 140); });
+
+cargar();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+name: Quitar producto
+description: Dejar de darle seguimiento a un producto (el historico se conserva)
+title: "Quitar producto"
+labels: ["producto", "baja"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        El producto se marca como inactivo, **no se borra**: los datos que ya
+        se capturaron siguen en los CSV y en la grafica.
+
+  - type: input
+    id: url
+    attributes:
+      label: URL o codigo del producto
+      placeholder: audif-arg-525a
+    validations:
+      required: true
