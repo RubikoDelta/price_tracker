@@ -1,4 +1,14 @@
 {
   "max_productos": 150,
-  "productos": []
+  "productos": [
+    {
+      "id": "bombl2-nxt-s110",
+      "nombre": "NEXXT BOMBILLA RGB SMART PAQUETE 1 WIFI NHB-C110",
+      "marca": "s Blog Intelaf",
+      "categoria": "s",
+      "mpn": "NHB-C110",
+      "activo": true,
+      "agregado": "2026-12-11"
+    }
+  ]
 }
