@@ -22,7 +22,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import requests
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Comment
 
 URL_ENDPOINT = "https://www.intelaf.com/precios_stock_detallado/{slug}"
 DOMINIOS_PERMITIDOS = {"intelaf.com", "www.intelaf.com"}
@@ -57,6 +57,14 @@ class SinDatos(ErrorIntelaf):
 # --------------------------------------------------------------------------
 # utilidades
 # --------------------------------------------------------------------------
+
+def texto_de(nodo) -> str:
+    """Texto visible de un nodo, sin los comentarios de hidratacion de React."""
+    if nodo is None:
+        return ""
+    partes = [t for t in nodo.strings if not isinstance(t, Comment)]
+    return re.sub(r"\s+", " ", "".join(partes)).strip()
+
 
 def sin_acentos(texto: str) -> str:
     return "".join(
@@ -150,6 +158,7 @@ class Captura:
     envio_domicilio: str | None = None
     en_bodega: bool | None = None
     en_transito: bool | None = None
+    ingresa_el: str | None = None
     sucursales: list[tuple[str, int]] = field(default_factory=list)
     capturado_en: str = ""
     html: str = ""
@@ -192,7 +201,7 @@ _CORTES = (
 def _campo(texto: str, etiqueta: str, palabras: int = 4) -> str | None:
     """Captura el valor de 'Etiqueta: valor' cortando en la etiqueta siguiente."""
     patron = (
-        rf"{etiqueta}:?\s*"
+        rf"{etiqueta}\s*:\s*"
         rf"((?:(?!{_CORTES})[A-Za-z0-9\u00C0-\u017F&.\-/\"']+\s*){{1,{palabras}}})"
     )
     m = re.search(patron, texto, re.IGNORECASE)
@@ -226,8 +235,8 @@ def _precios(sopa: BeautifulSoup) -> dict[str, tuple[str, float]]:
         valor_nodo = bloque.find("p")
         if not (etiqueta_nodo and valor_nodo):
             continue
-        etiqueta = etiqueta_nodo.get_text(" ", strip=True)
-        monto = a_numero(valor_nodo.get_text(" ", strip=True))
+        etiqueta = texto_de(etiqueta_nodo)
+        monto = a_numero(texto_de(valor_nodo))
         if not etiqueta or monto is None:
             continue
         encontrados.setdefault(clave(etiqueta), (etiqueta, monto))
@@ -235,39 +244,48 @@ def _precios(sopa: BeautifulSoup) -> dict[str, tuple[str, float]]:
 
 
 def _sucursales(sopa: BeautifulSoup) -> list[tuple[str, int]]:
-    """Existencias por sucursal. HEURISTICO -- ver README.
+    """Existencias por sucursal.
 
-    No tengo el markup exacto de esta seccion, asi que se intentan dos
-    estrategias genericas y se devuelve [] si ninguna aplica, sin romper la
-    captura de precios. El HTML crudo queda guardado en muestras/ para poder
-    escribir el selector exacto despues y reprocesar.
+    Markup real del fragmento:
+        <div class="sucursales">
+          <div class="card-tienda">
+            <div class="tienda">
+              <span><p class="tienda-title">Tienda Zona 9</p></span>
+              <p class="tienda-direccion">6a Avenida 8-28 Z.9</p>
+            </div>
+            <p class="tienda-cantidad">7</p>
+          </div>
+          ...
     """
-    # Estrategia 1: filas de tabla donde la ultima celda es un entero
     resultado: list[tuple[str, int]] = []
-    for fila in sopa.select("tr"):
-        celdas = [c.get_text(" ", strip=True) for c in fila.find_all(["td", "th"])]
-        if len(celdas) >= 2 and re.fullmatch(r"\d{1,3}", celdas[-1]):
-            nombre = celdas[0]
-            if nombre and re.search(r"[a-zA-Z]", nombre):
-                resultado.append((nombre, int(celdas[-1])))
+    for tarjeta in sopa.select(".card-tienda"):
+        nombre = texto_de(tarjeta.select_one(".tienda-title"))
+        cantidad = a_numero(texto_de(tarjeta.select_one(".tienda-cantidad")))
+        if nombre and cantidad is not None:
+            resultado.append((nombre, int(cantidad)))
     if resultado:
         return resultado
 
-    # Estrategia 2: nodo hoja cuyo texto es solo un entero; el nombre es el
-    # texto con letras mas cercano hacia atras dentro del mismo contenedor.
-    for nodo in sopa.find_all(string=re.compile(r"^\s*\d{1,3}\s*$")):
-        cantidad = int(nodo.strip())
-        padre = nodo.parent
-        contenedor = padre.parent if padre else None
-        if contenedor is None:
-            continue
-        textos = [
-            t.strip() for t in contenedor.stripped_strings
-            if re.search(r"[a-zA-Z]{3}", t)
-        ]
-        if textos:
-            resultado.append((textos[0], cantidad))
+    # Respaldo si cambian las clases: filas de tabla con un entero al final.
+    for fila in sopa.select("tr"):
+        celdas = [texto_de(c) for c in fila.find_all(["td", "th"])]
+        if len(celdas) >= 2 and re.fullmatch(r"\d{1,3}", celdas[-1]):
+            if celdas[0] and re.search(r"[a-zA-Z]", celdas[0]):
+                resultado.append((celdas[0], int(celdas[-1])))
     return resultado
+
+
+def _marca_del_logo(html: str) -> str | None:
+    """La marca aparece en la ruta del logo: .../img/marca/nexxt/nexxt.png
+
+    El src viene URL-encoded dentro del optimizador de imagenes de Next,
+    asi que se aceptan las dos formas.
+    """
+    m = re.search(r"img(?:%2F|/)marca(?:%2F|/)([a-z0-9._\-]+)(?:%2F|/)",
+                  html, re.IGNORECASE)
+    if not m:
+        return None
+    return m.group(1).replace("-", " ").replace("_", " ").strip().title()
 
 
 def parsear(html: str, slug: str) -> Captura:
@@ -281,7 +299,7 @@ def parsear(html: str, slug: str) -> Captura:
     cap.nombre = h1.get_text(" ", strip=True) if h1 else None
 
     cap.precios = _precios(sopa)
-    cap.marca = _campo(texto, "Marca", palabras=3)
+    cap.marca = _marca_del_logo(html) or _campo(texto, "Marca", palabras=3)
     cap.categoria = _campo(texto, r"Categor[ií]a", palabras=5)
     cap.mpn = _buscar(texto, r"\bMPN:?\s*([A-Za-z0-9\-_.]{3,40})")
     cap.garantia = _buscar(texto, r"(\d+\s*(?:Mes|Meses|A[nñ]o|A[nñ]os)\s*de\s*garant[ií]a)")
@@ -296,6 +314,13 @@ def parsear(html: str, slug: str) -> Captura:
     cap.envio_domicilio = _buscar(texto, r"Env[ií]o a domicilio:?\s*([A-Za-zÁÉÍÓÚáéíóú]+)")
     cap.en_bodega = _si_no(_buscar(texto, r"En bodega:?\s*(S[ií]|No)"))
     cap.en_transito = _si_no(_buscar(texto, r"En tr[aá]nsito:?\s*(S[ií]|No)"))
+    ingreso = _buscar(texto, r"Ingresa el:?\s*(\d{1,2}/\d{1,2}/\d{4})")
+    if ingreso:
+        try:
+            cap.ingresa_el = datetime.strptime(ingreso, "%d/%m/%Y").date().isoformat()
+        except ValueError:
+            cap.ingresa_el = None
+
     cap.sucursales = _sucursales(sopa)
 
     return cap

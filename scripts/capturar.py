@@ -53,6 +53,7 @@ def _fila_disponibilidad(cap: intelaf.Captura, fecha: str) -> dict:
         "envio_domicilio": cap.envio_domicilio or "",
         "en_bodega": tri(cap.en_bodega),
         "en_transito": tri(cap.en_transito),
+        "ingresa_el": cap.ingresa_el or "",
         "sucursales_con_stock": len(cap.sucursales),
         "total_unidades": cap.total_unidades,
         "capturado_en": cap.capturado_en,
@@ -72,6 +73,9 @@ def main() -> int:
     ap.add_argument("--solo", help="capturar un solo slug")
     ap.add_argument("--sin-red", action="store_true",
                     help="no hace peticiones; solo valida el catalogo")
+    ap.add_argument("--rehacer", action="store_true",
+                    help="reemplaza las filas de hoy en vez de respetarlas "
+                         "(para re-capturar un dia tras corregir el parser)")
     args = ap.parse_args()
 
     productos, maximo = alm.cargar_catalogo()
@@ -97,6 +101,14 @@ def main() -> int:
         for p in activos:
             print(f"  (sin-red) {p.id}")
         return 0
+
+    if args.rehacer:
+        ids = {p.id for p in activos}
+        borradas = sum(
+            alm.borrar_filas_de(arch, ids, fecha)
+            for arch in (alm.CSV_PRECIOS, alm.CSV_DISPONIBILIDAD, alm.CSV_SUCURSALES)
+        )
+        print(f"--rehacer: {borradas} fila(s) de hoy eliminadas antes de recapturar.\n")
 
     ya_precios = alm.claves_existentes(
         alm.CSV_PRECIOS, ["id_producto", "fecha", "tipo_precio"])

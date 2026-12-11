@@ -62,7 +62,7 @@ sigue en los CSV y la serie continúa si lo reactivas.
 | archivo | grano | columnas |
 |---|---|---|
 | `datos/precios.csv` | producto × fecha × tipo de precio | `id_producto, fecha, tipo_precio, etiqueta, precio, moneda, vigente_hasta, capturado_en` |
-| `datos/disponibilidad.csv` | producto × fecha | `id_producto, fecha, envio_domicilio, en_bodega, en_transito, sucursales_con_stock, total_unidades, capturado_en` |
+| `datos/disponibilidad.csv` | producto × fecha | `id_producto, fecha, envio_domicilio, en_bodega, en_transito, ingresa_el, sucursales_con_stock, total_unidades, capturado_en` |
 | `datos/sucursales.csv` | producto × fecha × sucursal | `id_producto, fecha, sucursal, cantidad` |
 
 `tipo_precio` es la columna clave: hay dos precios simultáneos y su etiqueta
@@ -89,13 +89,17 @@ Se va a romper: Intelaf cambiará una clase CSS en algún momento. Por eso:
   Eso permite escribir el selector correcto contra el markup real y reprocesar
   sin haber perdido historia.
 
-### Pendiente: las sucursales
+### Volver a capturar un día
 
-`intelaf._sucursales()` es **heurístico**: prueba filas de tabla y, si no, busca
-nodos hoja numéricos. Está escrito sin ver el markup real de esa sección, así
-que puede devolver lista vacía sin romper la captura de precios. Con el primer
-`muestras/*.html.gz` que genere la captura, ese selector se reescribe exacto en
-quince minutos y los datos viejos se reprocesan desde los snapshots.
+Si se corrige el parser y hay que rehacer el día en curso, la idempotencia
+normal respetaría las filas viejas. Para reemplazarlas:
+
+```bash
+python scripts/capturar.py --rehacer
+```
+
+Borra las filas de hoy de los productos activos en los tres CSV y vuelve a
+escribirlas. Sin la bandera, correr el job dos veces no duplica ni pisa nada.
 
 ## Migrar a Cloudflare Worker
 

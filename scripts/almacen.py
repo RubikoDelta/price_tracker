@@ -23,7 +23,7 @@ COLUMNAS = {
     ],
     CSV_DISPONIBILIDAD: [
         "id_producto", "fecha", "envio_domicilio", "en_bodega", "en_transito",
-        "sucursales_con_stock", "total_unidades", "capturado_en",
+        "ingresa_el", "sucursales_con_stock", "total_unidades", "capturado_en",
     ],
     CSV_SUCURSALES: ["id_producto", "fecha", "sucursal", "cantidad"],
 }
@@ -118,6 +118,28 @@ def agregar_filas(archivo: Path, filas: list[dict]) -> int:
         for fila in filas:
             escritor.writerow(fila)
     return len(filas)
+
+
+def borrar_filas_de(archivo: Path, ids: set[str], fecha: str) -> int:
+    """Quita las filas de esos productos en esa fecha (para --rehacer).
+
+    Sirve cuando se corrige el parser y hay que volver a capturar un dia que
+    quedo incompleto: sin esto, la idempotencia saltaria las filas viejas.
+    """
+    if not archivo.exists():
+        return 0
+    with archivo.open(newline="", encoding="utf-8") as fh:
+        filas = list(csv.DictReader(fh))
+    quedan = [f for f in filas
+              if not (f.get("id_producto") in ids and f.get("fecha") == fecha)]
+    quitadas = len(filas) - len(quedan)
+    if quitadas:
+        with archivo.open("w", newline="", encoding="utf-8") as fh:
+            escritor = csv.DictWriter(fh, fieldnames=COLUMNAS[archivo])
+            escritor.writeheader()
+            for f in quedan:
+                escritor.writerow({c: f.get(c, "") for c in COLUMNAS[archivo]})
+    return quitadas
 
 
 def cargar_estado() -> dict:
