@@ -2,7 +2,7 @@ name: Gestionar producto
 
 on:
   issues:
-    types: [opened]
+    types: [opened, reopened, labeled]
 
 permissions:
   contents: write
@@ -14,7 +14,11 @@ concurrency:
 
 jobs:
   gestionar:
-    if: contains(github.event.issue.labels.*.name, 'producto')
+    if: >-
+      github.event.issue.user.login != 'github-actions[bot]' &&
+      (contains(github.event.issue.labels.*.name, 'producto') ||
+       startsWith(github.event.issue.title, 'Agregar producto') ||
+       startsWith(github.event.issue.title, 'Quitar producto'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -30,7 +34,8 @@ jobs:
       - name: Decidir la accion segun la etiqueta
         id: accion
         run: |
-          if [ "${{ contains(github.event.issue.labels.*.name, 'baja') }}" = "true" ]; then
+          if [ "${{ contains(github.event.issue.labels.*.name, 'baja') }}" = "true" ] || \
+             [ "${{ startsWith(github.event.issue.title, 'Quitar') }}" = "true" ]; then
             echo "valor=quitar" >> "$GITHUB_OUTPUT"
           else
             echo "valor=agregar" >> "$GITHUB_OUTPUT"
